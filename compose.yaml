@@ -11,6 +11,9 @@ services:
       - /path/to/mkvpriority/config:/mkvpriority
     ports:
       - 8989:8989
+    depends_on:
+      mkvpriority:
+        condition: service_healthy
     restart: unless-stopped
 
   mkvpriority:
@@ -23,7 +26,7 @@ services:
         --archive /config/archive.db
       # MKVPRIORITY_CRON_TIMEZONE: "America/New_York"
       # MKVPRIORITY_CRON_SCHEDULE: "0 0 * * *"
-      # MKVPRIORITY_CRON_TARGET_PATH: /media
+      # MKVPRIORITY_CRON_TARGET_PATHS: /media
     volumes:
       - /path/to/media:/media # <-- same mount point
       - /path/to/mkvpriority/config:/config

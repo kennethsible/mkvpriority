@@ -96,6 +96,13 @@ async def queue_worker(queue: ProcessingQueue) -> None:
             queue.task_done()
 
 
+async def health_handler(request: web.Request) -> web.Response:
+    worker: asyncio.Task[None] | None = request.app.get('worker')
+    if worker is not None and worker.done():
+        return web.json_response({'status': 'unhealthy'}, status=503)
+    return web.json_response({'status': 'ok'})
+
+
 async def process_handler(request: web.Request) -> web.Response:
     try:
         payload = await request.json()
@@ -121,6 +128,7 @@ async def create_runner(host: str, port: int) -> web.AppRunner:
     app = web.Application()
     queue: ProcessingQueue = asyncio.Queue()
     app[PROCESSING_QUEUE_KEY] = queue
+    app.router.add_get('/health', health_handler)
     app.router.add_post('/process', process_handler)
 
     async def on_startup(app: web.Application) -> None:
