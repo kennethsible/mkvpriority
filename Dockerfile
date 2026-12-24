@@ -25,21 +25,19 @@ if __name__ == '__main__':
     sys.exit(main())
 EOF
 
-COPY --chmod=755 <<-"EOF" /app/.venv/bin/healthcheck
-#!/app/.venv/bin/python
-import os, sys, urllib.request
+COPY --chmod=755 <<-"EOF" /bin/healthcheck
+#!/bin/sh
+set -eu
 
-if not (port := os.getenv("MKVPRIORITY_WEBHOOK_PORT") or os.getenv("WEBHOOK_PORT")):
-    sys.exit(0)
+port="${MKVPRIORITY_WEBHOOK_PORT:-${WEBHOOK_PORT:-}}"
+[ -n "$port" ] || exit 0
 
-host = os.getenv("MKVPRIORITY_WEBHOOK_HOST") or os.getenv("WEBHOOK_HOST") or "127.0.0.1"
-host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+host="${MKVPRIORITY_WEBHOOK_HOST:-${WEBHOOK_HOST:-127.0.0.1}}"
+case "$host" in
+    0.0.0.0|::) host="127.0.0.1" ;;
+esac
 
-try:
-    with urllib.request.urlopen(f"http://{host}:{port}/health", timeout=2) as response:
-        sys.exit(int(response.status != 200))
-except Exception:
-    sys.exit(1)
+wget -q -T 2 -O /dev/null "http://${host}:${port}/health"
 EOF
 
 COPY config.toml mkvpriority.sh pyproject.toml ./
@@ -50,7 +48,7 @@ ENV MKVPRIORITY_CONFIG_DIR="/config"
 ENV PYTHONPATH="/app/src"
 ENV PATH="/app/.venv/bin:$PATH"
 
-HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-    CMD ["healthcheck"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 \
+    CMD ["/bin/healthcheck"]
 
 ENTRYPOINT ["python", "-m", "mkvpriority.entrypoint"]
